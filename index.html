@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#08121d">
+  <meta name="description" content="冬日宿舍，时间停在了 17:38。探索循环的校园，找回自己的时间。支持手机和电脑。">
+  <title>永远差一步 · ONE STEP BEHIND</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;display:grid;place-items:center;background:#050a10;height:100vh;height:100dvh;overflow:hidden;color:#f6e9ca;font:16px "Microsoft YaHei","PingFang SC",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+    main{position:relative;width:min(100vw,177.77778vh);width:min(100vw,177.77778dvh);aspect-ratio:16/9;background:#0c171e;overflow:hidden}
+    canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+    #world{image-rendering:pixelated}
+    #loading{position:absolute;inset:46% 0;text-align:center;letter-spacing:.3em}
+    #view,#pad,#act,#context,#portrait-menu,#expand,[hidden]{display:none!important}
+    #loading button{padding:12px 20px;background:#ffca8a;color:#0d1c2a;border-radius:8px;border:0;font:inherit}
+    .cached .touch.front #portrait-menu small::after{content:"　·　离线可玩";color:#8ce2d5}
+    body.touch {
+  --left: max(16px, env(safe-area-inset-left, 0px));
+  --right: max(16px, env(safe-area-inset-right, 0px));
+  --top: max(12px, env(safe-area-inset-top, 0px));
+  --bottom: max(15px, env(safe-area-inset-bottom, 0px));
+  --ring: clamp(104px, 30vh, 148px);
+  --key: clamp(44px, 12vh, 56px);
+  --main: clamp(66px, 18vh, 86px);
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+.touch main {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.touch #world {
+  display: none;
+}
+.touch #view {
+  display: block !important;
+  image-rendering: pixelated;
+}
+.touch button {
+  touch-action: none;
+  appearance: none;
+  color: #fff5df;
+  line-height: 1.25;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  background: rgba(8, 22, 34, 0.56);
+  border: 1px solid #f7ecd366;
+  border-radius: 30px;
+  padding: 0;
+  min-height: 42px;
+  cursor: pointer;
+  text-shadow: 0 1px 3px #030917;
+  box-shadow:
+    0 2px 8px #02081630,
+    inset 0 1px 2px #ffffff17;
+}
+.touch button.pushed,
+.touch button:active,
+#act [data-key='e'].pushed {
+  color: #14222a;
+  background: #ffdc99;
+  text-shadow: none;
+  transform: scale(0.95);
+}
+.touch:not(.front):not([data-mode='cutscene']) #act {
+  display: contents !important;
+}
+.touch:not(.front):not(.no-pad):not([data-mode='cutscene']) #pad {
+  display: grid !important;
+  place-items: center;
+  position: fixed;
+  left: calc(var(--left) + 6px);
+  bottom: var(--bottom);
+  height: var(--ring);
+  width: var(--ring);
+  touch-action: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0a202847 40%, #06142266 68%, #efefc421 69%);
+  border: 1px solid #ffefcf70;
+  box-shadow: 0 2px 6px #04132226;
+}
+#pad::before,
+#pad::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#pad::before {
+  inset: 14%;
+  border: 1px dashed #fcf3d344;
+}
+#pad::after {
+  inset: 4%;
+  background:
+    linear-gradient(#fff2da88, #fff2da88) center top/3px 6px,
+    linear-gradient(#fff2da88, #fff2da88) center bottom/3px 6px,
+    linear-gradient(#fff2da88, #fff2da88) left center/6px 3px,
+    linear-gradient(#fff2da88, #fff2da88) right center/6px 3px;
+  background-repeat: no-repeat;
+}
+#pad span {
+  width: 39%;
+  height: 39%;
+  border-radius: 50%;
+  border: 1.5px solid #fff1cadb;
+  background: #ebdebe69;
+  box-shadow:
+    inset 0 0 12px #ffefc455,
+    0 2px 10px #02091077;
+  pointer-events: none;
+}
+#pad.active {
+  border-color: #ffcc86aa;
+}
+#pad.active span {
+  background: #ffbf70c7;
+  border-color: #ffe2ab;
+}
+#act button {
+  position: fixed;
+  right: var(--right);
+  bottom: var(--bottom);
+  height: var(--key);
+  width: var(--key);
+}
+#act [data-key='e'] {
+  width: var(--main);
+  height: var(--main);
+  font-size: 16px;
+  letter-spacing: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #a45b2b99 48%, #e99c44a1 80%);
+  border: 1.5px solid #ffd494dc;
+  box-shadow:
+    0 0 0 4px #faab542b,
+    inset 0 0 0 3px #ffc07829;
+}
+#act [data-key='q'],
+#act [data-key=' '],
+#act [data-key='control'] {
+  right: calc(var(--right) + var(--main) + 13px);
+}
+#act [data-key='tab'],
+#act [data-key='escape'],
+#act [data-key='control'] {
+  bottom: calc(var(--bottom) + var(--main) + 11px);
+}
+#act [data-key='r'] {
+  bottom: calc(var(--bottom) + var(--main) + 1px);
+  right: calc(var(--right) + var(--main) + 2px);
+}
+#act [data-key='control'] {
+  width: 80px;
+  right: var(--right);
+}
+.touch[data-mode='world'] #act [data-key='escape'],
+#act [data-key='h'] {
+  top: var(--top);
+  bottom: auto;
+  width: 54px;
+  height: 42px;
+}
+#act [data-key='h'] {
+  right: calc(var(--right) + 61px);
+}
+.touch.front #expand:not([hidden]),
+.touch.pause #expand:not([hidden]) {
+  display: block !important;
+  position: fixed;
+  top: var(--top);
+  right: var(--right);
+  width: 76px;
+}
+#context {
+  position: fixed;
+  top: var(--top);
+  left: var(--left);
+  padding: 6px 14px 7px 11px;
+  max-width: calc(100vw - var(--left) - var(--right) - 127px);
+  border-left: 2px solid #ffc078;
+  pointer-events: none;
+  background: linear-gradient(90deg, #081420de, #09172682);
+  font-size: 14px;
+  line-height: 1.48;
+  text-shadow: 0 1px 2px #05101e;
+}
+#context strong {
+  color: #ffcb8a;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+#context div {
+  white-space: pre-line;
+}
+.touch[data-mode='world'] #context,
+.touch[data-mode='talk'] #context {
+  display: block !important;
+}
+.touch[data-mode='talk'] #context {
+  top: auto;
+  bottom: var(--bottom);
+  right: calc(var(--right) + var(--main) + 24px);
+  max-width: 780px;
+  min-height: 105px;
+  padding: 15px 20px;
+  background: #081420eb;
+  font-size: clamp(15px, 2.1vw, 20px);
+}
+.touch[data-mode='talk'] #context strong {
+  font-size: 14px;
+}
+.touch[data-mode='talk'] #context div {
+  margin-top: 5px;
+}
+@media (orientation: portrait) {
+  body.touch {
+    --bottom: max(28px, 5vh, env(safe-area-inset-bottom));
+    --top: max(20px, env(safe-area-inset-top));
+    --ring: clamp(110px, 32vw, 158px);
+    --key: clamp(44px, 12vw, 56px);
+    --main: clamp(66px, 18vw, 84px);
+  }
+  .touch.front #portrait-menu {
+    display: block !important;
+    position: fixed;
+    bottom: var(--bottom);
+    width: min(76vw, 400px);
+    text-align: center;
+  }
+  .brand {
+    font: bold 13px monospace;
+    letter-spacing: 4px;
+    color: #ffc078;
+    text-shadow: 0 1px 2px #040716;
+  }
+  #portrait-menu nav {
+    display: grid;
+    gap: 8px;
+    margin: clamp(10px, 2vh, 24px) 0;
+  }
+  #portrait-menu button {
+    font-size: 17px;
+    height: clamp(42px, 6vh, 58px);
+    letter-spacing: 0.25em;
+    border-radius: 5px;
+    background: #0a1b2bba;
+  }
+  #portrait-menu button:first-child {
+    color: #211b1b;
+    background: #ffc078;
+    border-color: #ffdcaf;
+    text-shadow: none;
+  }
+  #portrait-menu small {
+    color: #dfebea;
+    font-size: 13px;
+    text-shadow: 0 1px 3px #02040b;
+  }
+  .touch:not(.front):not([data-mode='cutscene']) #context {
+    display: block !important;
+    right: var(--right);
+    max-width: none;
+    line-height: 1.6;
+    font-size: 16px;
+    max-height: 22vh;
+    overflow-y: auto;
+  }
+  .touch:not(.front):not([data-mode='cutscene']):not([data-mode='world']) #context {
+    pointer-events: auto;
+    touch-action: pan-y;
+  }
+  .touch[data-mode='world'] #context {
+    right: calc(var(--right) + 60px) !important;
+    font-size: 14px !important;
+  }
+  .touch[data-mode='talk'] #context {
+    bottom: calc(var(--bottom) + var(--main) + 24px);
+    max-height: 45vh !important;
+    pointer-events: none !important;
+  }
+  #act [data-key='control'] {
+    right: calc(var(--right) + var(--main) + 16px);
+    bottom: var(--bottom);
+  }
+  #act [data-key='h'] {
+    right: var(--right);
+    top: calc(var(--top) + 50px);
+  }
+  #context strong {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  body.touch {
+    --left: max(9px, env(safe-area-inset-left));
+    --right: max(9px, env(safe-area-inset-right));
+    --bottom: max(9px, env(safe-area-inset-bottom));
+    --top: max(8px, env(safe-area-inset-top));
+  }
+  .touch:not([data-mode='world']) {
+    --ring: 88px;
+    --main: 56px;
+  }
+  #context {
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+  body.touch {
+    --bottom: max(14px, env(safe-area-inset-bottom));
+    --top: max(9px, env(safe-area-inset-top));
+  }
+  #portrait-menu nav {
+    margin: 10px 0;
+    gap: 5px;
+  }
+  #portrait-menu small {
+    display: none;
+  }
+  #context {
+    font-size: 14px !important;
+  }
+}
+
+  </style>
+<link rel="manifest" href="./game.webmanifest"><link rel="apple-touch-icon" href="hourglass-192.png"></head>
+<body>
+  <main><canvas id="view" aria-hidden="true"></canvas><canvas id="world" width="640" height="360"></canvas><canvas id="ui" width="1280" height="720" aria-label="永远差一步，方向键移动，E 交互，Tab 查看手机，Esc 暂停"></canvas><p id="loading">正在载入下午的光线 …</p></main>
+  <section id="portrait-menu" aria-label="主菜单">
+    <div class="brand">ONE STEP BEHIND</div>
+    <nav></nav>
+    <small>进度自动保存在此浏览器</small>
+  </section>
+  <section id="context"><strong></strong><div></div></section>
+  <section id="pad" aria-label="移动摇杆，轻推慢走，推到底快走"><span></span></section>
+  <section id="act" aria-label="操作">
+    <button data-key="tab">手机</button><button data-key="q">道具</button>
+    <button data-key="h">提示</button><button data-key="escape">暂停</button>
+    <button data-key="r">切换</button>
+    <button data-key="control">跳过已读</button><button data-key=" ">试听</button>
+    <button data-key="e">交互</button>
+  </section>
+  <button id="expand" aria-label="切换全屏" hidden>全屏</button>
+  <script>
+    function loadingFailed() {
+      const p=document.getElementById('loading');
+      if(!p) return;
+      p.textContent='场景未能加载。';
+      const retry=document.createElement('button');
+      retry.textContent='重新加载';
+      retry.onclick=()=>location.reload();
+      p.append(retry);
+    }
+  </script>
+  <script>"use strict";const atlas={"dorm":"dorm-47557d04b3.webp","campus":"campus-c4d48472c1.webp","past":"past-8b33a4c4b9.webp","city":"city-1cb68f18b8.webp","machine":"machine-9c3721ca3a.webp"};</script>
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script src="game-4c51390084.js" onerror="loadingFailed()"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', async () => {
+      try {
+        await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'});
+        await navigator.serviceWorker.ready;
+        document.documentElement.classList.add('cached');
+      } catch {}
+    });
+  }
+  </script>
+</body>
+</html>
