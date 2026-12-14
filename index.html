@@ -29,6 +29,8 @@
   --main: clamp(66px, 18vh, 86px);
   position: fixed;
   inset: 0;
+  width: var(--view-width, 100%);
+  height: var(--view-height, 100%);
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
@@ -40,6 +42,8 @@
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
 }
 .touch #world {
   display: none;
@@ -81,7 +85,7 @@
 .touch:not(.front):not(.no-pad):not([data-mode='cutscene']) #pad {
   display: grid !important;
   place-items: center;
-  position: fixed;
+  position: absolute;
   left: calc(var(--left) + 6px);
   bottom: var(--bottom);
   height: var(--ring);
@@ -131,7 +135,7 @@
   border-color: #ffe2ab;
 }
 #act button {
-  position: fixed;
+  position: absolute;
   right: var(--right);
   bottom: var(--bottom);
   height: var(--key);
@@ -180,20 +184,20 @@
 .touch.front #expand:not([hidden]),
 .touch.pause #expand:not([hidden]) {
   display: block !important;
-  position: fixed;
+  position: absolute;
   top: var(--top);
   right: var(--right);
   width: 76px;
 }
 #check-sound {
-  position: fixed;
+  position: absolute;
   top: var(--top);
   right: calc(var(--right) + 84px);
   width: 82px;
   color: #ffdbac;
 }
 #sound-message {
-  position: fixed;
+  position: absolute;
   z-index: 2;
   top: calc(var(--top) + 50px);
   right: var(--right);
@@ -211,7 +215,7 @@
   top: calc(var(--top) + 48px);
 }
 #context {
-  position: fixed;
+  position: absolute;
   top: var(--top);
   left: var(--left);
   padding: 6px 14px 7px 11px;
@@ -261,7 +265,7 @@
   }
   .touch.front #portrait-menu {
     display: block !important;
-    position: fixed;
+    position: absolute;
     bottom: var(--bottom);
     width: min(76vw, 400px);
     text-align: center;
@@ -331,6 +335,32 @@
   }
   #context strong {
     font-size: 14px;
+  }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 3/5), (orientation: portrait) and (max-height: 640px) {
+  .touch.front #portrait-menu {
+    width: min(89vw, 480px);
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #portrait-menu nav {
+    grid-template-columns: 1fr 1fr;
+    margin: 10px 0;
+    gap: 6px;
+  }
+  #portrait-menu button:first-child {
+    grid-column: 1/-1;
+  }
+  #portrait-menu button {
+    height: clamp(42px, 5.4vh, 54px);
+    font-size: 15px;
+  }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 4/5) and (max-height: 680px) {
+  #portrait-menu .brand {
+    display: none;
+  }
+  .touch.front #portrait-menu {
+    bottom: max(4px, env(safe-area-inset-bottom));
   }
 }
 @media (orientation: landscape) and (max-width: 740px) {
@@ -415,7 +445,7 @@
 
 
 
-<script src="game-9b0143dfc9.js" onerror="loadingFailed()"></script>
+<script src="game-5378b3db79.js" onerror="loadingFailed()"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', async () => {

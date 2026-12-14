@@ -4532,8 +4532,7 @@ function drawEnd() {
 }
 
 ;
-// The world follows the player. Menus use their own fixed projection so they
-// always fit, including the dual-room mirror and the full photo viewfinder.
+// Keep the 16:9 room, markers and tap coordinates on the same projection.
 const portrait = matchMedia('(orientation: portrait)');
 let touchMode =
   matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1100);
@@ -4543,80 +4542,100 @@ const viewport = document.getElementById('view');
 const camera = viewport.getContext('2d', { alpha: false });
 let panelView, worldView;
 const walkingEnding = () => ending?.id === 4 && ending.phase < 2;
-const inputView = () =>
-  overlay || screenMode === 'title' || ending || titleBeat > 0 ? panelView : worldView;
+const inputView = () => (overlay || screenMode === 'title' ? panelView : worldView);
+const mobileMenu = document.getElementById('portrait-menu');
+const ambient = document.createElement('canvas');
+ambient.width = 14;
+ambient.height = 8;
+const ambientPaint = ambient.getContext('2d', { alpha: false });
+let insets;
+function syncScreenSize() {
+  const visual = window.visualViewport;
+  // Some embedded browsers update their usable height before the CSS viewport.
+  const usable = visual && Math.abs(visual.scale - 1) < 0.01;
+  const width = usable ? visual.width : innerWidth;
+  const height = usable ? visual.height : innerHeight;
+  if (width > 0 && height > 0) {
+    document.body.style.setProperty('--view-width', Math.round(width) + 'px');
+    document.body.style.setProperty('--view-height', Math.round(height) + 'px');
+  }
+  insets = null;
+}
 function projectView({ x, y, scale }) {
-  const d = U.width / viewport.width;
-  u.setTransform(d * scale, 0, 0, d * scale, d * x, d * y);
+  const sx = U.width / viewport.width,
+    sy = U.height / viewport.height;
+  u.setTransform(sx * scale, 0, 0, sy * scale, sx * x, sy * y);
 }
 function prepareView() {
-  const w = viewport.parentElement.clientWidth,
-    h = viewport.parentElement.clientHeight;
-  if (viewport.width !== w || viewport.height !== h || !panelView) {
+  const main = viewport.parentElement;
+  const w = main.clientWidth,
+    h = main.clientHeight;
+  if (viewport.width !== w || viewport.height !== h || !insets) {
     viewport.width = w;
     viewport.height = h;
-    camera.imageSmoothingEnabled = false;
     const d = clamp(devicePixelRatio || 1, 1, 2);
     U.width = Math.round(w * d);
     U.height = Math.round(h * d);
+    const css = getComputedStyle(main);
+    insets = [css.paddingLeft, css.paddingTop, css.paddingRight, css.paddingBottom].map(
+      (v) => parseFloat(v) || 0,
+    );
   }
   u.resetTransform();
   u.clearRect(0, 0, U.width, U.height);
-  const front = screenMode === 'title' && !overlay,
+  const [left, top, right, bottom] = insets;
+  const width = w - left - right,
+    height = h - top - bottom;
+  const cx = left + width / 2,
     tall = portrait.matches;
-  const panelWidth =
-    tall && overlay
-      ? { phone: 230, feed: 230, choice: 420, options: 376, bag: 410, notes: 540 }[overlay.type] || 640
-      : 640;
-  const scale = Math.min(w / panelWidth, (h * (tall && overlay ? 0.58 : 1)) / 360);
-  panelView = {
-    x: w / 2 - 320 * scale,
-    y: front && tall ? h * 0.09 : (tall && overlay ? h * 0.465 : h * 0.5) - 180 * scale,
-    scale,
-  };
-  const overview =
-    (screenMode === 'play' && g.room === 'mirror') ||
-    overlay?.id === 'negative' ||
-    (ending && !walkingEnding());
-  const sceneHeight = tall && !front ? h * 0.82 : h;
-  const zoom = Math.max(w / 640, sceneHeight / 360);
-  const focus = screenMode === 'title' ? 421 : walkingEnding() ? ending.x : g.x;
-  worldView = overview
-    ? { x: (w - 640 * scale) / 2, y: (h - 360 * scale) / 2, scale }
-    : {
-        x: Math.round(clamp(w / 2 - focus * zoom, w - 640 * zoom, 0)),
-        y: Math.round((sceneHeight - 360 * zoom) * (screenMode === 'title' ? 0.5 : 0.97)),
-        scale: zoom,
-      };
-  if (overlay?.id === 'negative' || walkingEnding()) panelView = worldView;
-  projectView(screenMode === 'title' || ending || titleBeat > 0 ? panelView : worldView);
+  const front = screenMode === 'title' && !overlay;
+  // Fit the complete source frame into the safe viewport. Never move the
+  // scene when the player walks or a differently sized dialog opens.
+  const scale = Math.min(width / W.width, height / W.height);
+  const roomH = W.height * scale;
+  const slot = height - roomH;
+  const above = tall ? Math.max(0, slot * 0.41) : slot / 2;
+  worldView = { x: cx - (W.width * scale) / 2, y: top + above, scale };
+  panelView = worldView;
+  if (front && tall) {
+    const menuY = mobileMenu.getBoundingClientRect().top || h * 0.62;
+    const gap = Math.max(0, menuY - top - roomH);
+    worldView.y = top + Math.min(gap * 0.84, (height - roomH) * 0.4);
+    const logoScale = Math.min(width / 640, Math.max(0, worldView.y - top - 48) / 215);
+    panelView = { x: cx - 320 * logoScale, y: top + 48, scale: logoScale };
+  } else if (tall && overlay && overlay.type !== 'talk' && overlay.id !== 'negative') {
+    // Menus occupy a smaller rectangle within their 640px logical canvas.
+    // Only the menu is enlarged; the scene and its markers stay together.
+    const frameWidth =
+      { phone: 230, feed: 230, choice: 420, options: 376, bag: 410, notes: 540, puzzle: 554 }[overlay.type] ||
+      640;
+    const k = Math.min(width / frameWidth, (height * 0.56) / 360);
+    panelView = { x: cx - 320 * k, y: top + height * 0.46 - 180 * k, scale: k };
+  }
+  projectView(front ? panelView : worldView);
 }
 function showView() {
   const { x, y, scale } = worldView,
     w = viewport.width,
     h = viewport.height;
-  const rw = Math.ceil(scale * 640),
-    rh = Math.ceil(scale * 360);
-  // Keep the entire puzzle visible on narrow screens. Extend the ambient
-  // scene under the controls, with a dark reflection below the floor.
-  if (x > 0 || y > 0) {
-    const z = Math.max(w / 640, h / 360);
-    camera.drawImage(W, (w - 640 * z) / 2, (h - 360 * z) / 2, 640 * z, 360 * z);
-    camera.fillStyle = '#06101ae0';
+  const rw = scale * W.width,
+    rh = scale * W.height;
+  if (rw < w || rh < h) {
+    // Extend the room's colours into unused space without repeating actors
+    // or interactive objects. Only the inner rectangle shows the game.
+    ambientPaint.drawImage(W, 0, 0, ambient.width, ambient.height);
+    camera.imageSmoothingEnabled = true;
+    camera.drawImage(ambient, 0, 0, w, h);
+    const tint = camera.createLinearGradient(0, 0, 0, h);
+    tint.addColorStop(0, '#071423dc');
+    tint.addColorStop(0.45, '#081525ac');
+    tint.addColorStop(1, '#040c18ef');
+    camera.fillStyle = tint;
     camera.fillRect(0, 0, w, h);
-  } else if (y + rh < h) {
-    camera.save();
-    camera.translate(0, 2 * (y + rh));
-    camera.scale(1, -1);
-    camera.drawImage(W, x, y, rw, rh);
-    camera.restore();
-    const fade = camera.createLinearGradient(0, y + rh, 0, h);
-    fade.addColorStop(0, '#03101bc4');
-    fade.addColorStop(0.38, '#081422e9');
-    fade.addColorStop(1, '#060e19fc');
-    camera.fillStyle = fade;
-    camera.fillRect(0, y + rh, w, h);
+    camera.fillStyle = '#e8b57355';
+    camera.fillRect(x - 1, y - 1, rw + 2, rh + 2);
   }
+  camera.imageSmoothingEnabled = false;
   camera.drawImage(W, x, y, rw, rh);
 }
 const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -4679,11 +4698,16 @@ function touchReadout() {
         : '17:38';
   let detail = currentTask()[0];
   if (toastTime > 0) detail += '\n' + toast;
+  else if (portrait.matches && near()) detail += '\n可交互　' + near().name;
   else if (g.ch === 0 && g.time < 12) detail += '\n轻推摇杆慢走，推到底快走';
   return [labels[g.room] + '　·　' + timer, detail];
 }
 function installTouch() {
   const body = document.body;
+  syncScreenSize();
+  window.addEventListener('resize', syncScreenSize);
+  window.visualViewport?.addEventListener('resize', syncScreenSize);
+  document.addEventListener('fullscreenchange', syncScreenSize);
   const keys = new Map([...document.querySelectorAll('[data-key]')].map((b) => [b.dataset.key, b]));
   const menu = document.querySelector('#portrait-menu nav');
   const screen = document.getElementById('expand');
@@ -4988,7 +5012,7 @@ function boot() {
       a = findHit(...p);
     if (touchMode && ['title0', 'title1'].includes(a?.key)) tryFullscreen();
     if (a) a.fn(...p);
-    else clickFloor(...p);
+    else if (!touchMode || (p[0] >= 0 && p[0] < W.width && p[1] >= 0 && p[1] < W.height)) clickFloor(...p);
     paint();
   });
   
