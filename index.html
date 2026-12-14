@@ -185,6 +185,31 @@
   right: var(--right);
   width: 76px;
 }
+#check-sound {
+  position: fixed;
+  top: var(--top);
+  right: calc(var(--right) + 84px);
+  width: 82px;
+  color: #ffdbac;
+}
+#sound-message {
+  position: fixed;
+  z-index: 2;
+  top: calc(var(--top) + 50px);
+  right: var(--right);
+  max-width: min(340px, calc(100vw - var(--left) - var(--right)));
+  background: #081420f5;
+  border-left: 2px solid #ffc078;
+  color: #fff1cf;
+  padding: 10px 14px;
+  line-height: 1.55;
+  font-size: 14px;
+  pointer-events: none;
+}
+.touch.pause #check-sound {
+  right: var(--right);
+  top: calc(var(--top) + 48px);
+}
 #context {
   position: fixed;
   top: var(--top);
@@ -283,6 +308,10 @@
     pointer-events: auto;
     touch-action: pan-y;
   }
+  .touch.pause #context {
+    right: calc(var(--right) + 93px) !important;
+    max-height: 17vh !important;
+  }
   .touch[data-mode='world'] #context {
     right: calc(var(--right) + 60px) !important;
     font-size: 14px !important;
@@ -354,6 +383,8 @@
     <button data-key="control">跳过已读</button><button data-key=" ">试听</button>
     <button data-key="e">交互</button>
   </section>
+  <button id="check-sound" hidden>声音测试</button>
+  <output id="sound-message" role="status" hidden></output>
   <button id="expand" aria-label="切换全屏" hidden>全屏</button>
   <script>
     function loadingFailed() {
@@ -384,7 +415,7 @@
 
 
 
-<script src="game-4c51390084.js" onerror="loadingFailed()"></script>
+<script src="game-9b0143dfc9.js" onerror="loadingFailed()"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', async () => {

@@ -1,8 +1,8 @@
 // Only intercept this game's files. The manifest is injected at build time.
-const files = ["index.html","game-4c51390084.js","dorm-47557d04b3.webp","campus-c4d48472c1.webp","past-8b33a4c4b9.webp","city-1cb68f18b8.webp","machine-9c3721ca3a.webp","game.webmanifest","hourglass-192.png","hourglass-512.png"];
+const files = ["index.html","game-9b0143dfc9.js","dorm-47557d04b3.webp","campus-c4d48472c1.webp","past-8b33a4c4b9.webp","city-1cb68f18b8.webp","machine-9c3721ca3a.webp","game.webmanifest","hourglass-192.png","hourglass-512.png"];
 const base = self.registration.scope;
 const prefix = 'behind-' + new URL(base).pathname + '-';
-const current = prefix + '81aec980cc';
+const current = prefix + 'a563ea4cf4';
 // Static hosts can redirect /index.html to the directory URL. A redirected
 // response cannot satisfy a navigation when the browser is offline.
 const index = new URL('index.html', base).href;

@@ -365,24 +365,64 @@ let audio,
   beatGap = 0,
   tickGap = 0,
   windGap = 0;
+const soundChannels = ['music', 'sfx', 'amb'];
 function audioStart() {
-  if (audio) {
-    if (audio.state === 'suspended') audio.resume();
-    return;
+  // Call synchronously inside the trusted input event, before fullscreen.
+  if (document.hidden) return;
+  if (!audio || audio.state === 'closed') {
+    audio = undefined;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    let next;
+    try {
+      next = new Context();
+      const channels = {};
+      for (const k of soundChannels) {
+        const gain = (channels[k] = next.createGain());
+        gain.gain.value = settings[k] / 10;
+        gain.connect(next.destination);
+      }
+      noise = next.createBuffer(1, next.sampleRate * 2, next.sampleRate);
+      const n = noise.getChannelData(0);
+      for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+      bus = channels;
+      audio = next;
+      beatGap = tickGap = windGap = 0;
+    } catch {
+      next?.close?.()?.catch(() => {});
+      audio = undefined;
+      return;
+    }
   }
-  if (!window.AudioContext) return;
-  audio = new AudioContext();
-  for (const k of ['music', 'sfx', 'amb']) {
-    let a = (bus[k] = audio.createGain());
-    a.gain.value = settings[k] / 10;
-    a.connect(audio.destination);
+  // Embedded browsers can reject a resume, or leave it pending until the
+  // next gesture. Always allow a new tap to retry an interrupted context.
+  if (audio.state !== 'running') {
+    try {
+      audio.resume?.()?.catch(() => {});
+    } catch {}
   }
-  noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
-  const n = noise.getChannelData(0);
-  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+}
+function audioVisibility() {
+  if (!audio || audio.state === 'closed') return;
+  if (document.hidden) {
+    try {
+      audio.suspend?.()?.catch(() => {});
+    } catch {}
+  } else audioStart();
+}
+function installAudioGestures() {
+  const wake = (e) => {
+    if (e.isTrusted && (e.type !== 'pointerup' || e.pointerType !== 'mouse')) audioStart();
+  };
+  // A touch pointerdown may not count as user activation. Capture the
+  // release even when a joystick or action key consumes the later click.
+  for (const name of ['pointerup', 'touchend'])
+    document.addEventListener(name, wake, { capture: true, passive: true });
+  window.addEventListener('pageshow', audioVisibility);
+  window.addEventListener('focus', audioVisibility);
 }
 function note(hz, seconds, volume = 0.05, type = 'sine', channel = 'sfx', delay = 0, fall = 1) {
-  if (!audio) return;
+  if (audio?.state !== 'running') return;
   const a = audio,
     b = a.createGain(),
     start = a.currentTime + delay;
@@ -472,7 +512,7 @@ const themes = [
   [62, 69, 73, 76, 78, 76, 71, 69, 57, 64, 66, 69, 73, 0, 69, 0],
 ];
 function tickSound(dt) {
-  if (!audio) return;
+  if (audio?.state !== 'running') return;
   for (const k in bus) bus[k].gain.setTargetAtTime(settings[k] / 10, audio.currentTime, 0.06);
   const natural = ending?.id === 4 || ending?.id === 5,
     ch = screenMode === 'title' ? (book.night ? 7 : 0) : natural ? (ending.id === 5 ? 7 : 0) : g.ch;
@@ -4647,6 +4687,33 @@ function installTouch() {
   const keys = new Map([...document.querySelectorAll('[data-key]')].map((b) => [b.dataset.key, b]));
   const menu = document.querySelector('#portrait-menu nav');
   const screen = document.getElementById('expand');
+  const testSound = document.getElementById('check-sound');
+  const message = document.getElementById('sound-message');
+  let retryTest, hideMessage;
+  const showMessage = (str) => {
+    clearTimeout(hideMessage);
+    message.textContent = str;
+    message.hidden = false;
+    hideMessage = setTimeout(() => {
+      message.hidden = true;
+    }, 3500);
+  };
+  testSound.addEventListener('click', () => {
+    audioStart();
+    clearTimeout(retryTest);
+    const channel = soundChannels.find((k) => settings[k] > 0);
+    if (!channel) return showMessage('游戏音量为零，请在「设置」调高音量。');
+    if (!audio) return showMessage('无法启动声音，请用系统浏览器打开。');
+    let tries = 0;
+    const preview = () => {
+      if (audio?.state === 'running') {
+        [523.25, 659.25, 783.99].forEach((hz, i) => note(hz, 0.46, 0.14, 'sine', channel, i * 0.18));
+        showMessage('试听三声轻响。听不到时请检查媒体音量和静音模式。');
+      } else if (++tries < 12) retryTest = setTimeout(preview, 80);
+      else showMessage('浏览器暂停了声音，请用系统浏览器打开。');
+    };
+    preview();
+  });
   const header = document.querySelector('#context strong');
   const detail = document.querySelector('#context div');
   const padEl = document.querySelector('#pad'),
@@ -4784,8 +4851,8 @@ function installTouch() {
     const b = document.createElement('button');
     b.textContent = name.replace(/　/g, '');
     b.addEventListener('click', () => {
-      if (i < 2) tryFullscreen();
       audioStart();
+      if (i < 2) tryFullscreen();
       menuIndex = i;
       dispatch('enter');
       paint();
@@ -4811,6 +4878,9 @@ function installTouch() {
           !!(ending && (ending.phase === 9 || !(ending.id === 0 || walkingEnding()))),
       );
       body.classList.toggle('pause', type === 'choice' && o.title.startsWith('暂停'));
+      testSound.hidden = !front && !body.classList.contains('pause');
+      clearTimeout(retryTest);
+      message.hidden = true;
       const visible = new Set(['e']);
       if (type === 'world') ['q', 'tab', 'escape', 'h', 'r'].forEach((k) => visible.add(k));
       else if (type === 'talk') visible.add('control');
@@ -4880,6 +4950,7 @@ function xy(e) {
 function boot() {
   document.getElementById('loading').remove();
   titleMenu();
+  installAudioGestures();
   installTouch();
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -4900,7 +4971,7 @@ function boot() {
   window.addEventListener('pagehide', () => save());
   document.addEventListener('visibilitychange', () => {
     previous = 0;
-    if (audio) document.hidden ? audio.suspend() : audio.resume();
+    audioVisibility();
   });
   U.addEventListener('pointermove', (e) => {
     const a = findHit(...xy(e));
